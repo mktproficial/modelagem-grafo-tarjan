@@ -1,0 +1,33 @@
+# Binários e arquivos objeto
+*.o
+*.obj
+*.exe
+*.out
+*.app
+*.dSYM/
+detector_fraudes
+
+# Bibliotecas compiladas
+*.a
+*.lib
+*.so
+*.dll
+*.dylib
+
+# Diretórios de build
+bin/
+obj/
+build/
+
+# Arquivos temporários/locais do Code::Blocks
+*.depend
+*.layout
+*.bmarks
+
+# Arquivos de editor e sistema operacional
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+Thumbs.db

@@ -1,0 +1,27 @@
+#CONTAS
+Maria
+Gustavo
+Arthur
+Pedro
+Ana
+Lucas
+Fernanda
+Rafael
+Bruno
+Carla
+
+#TRANSFERENCIAS
+Maria Gustavo
+Gustavo Pedro
+Pedro Maria
+Arthur Gustavo
+Gustavo Arthur
+Ana Lucas
+Lucas Fernanda
+Fernanda Ana
+Rafael Bruno
+Bruno Carla
+Carla Rafael
+Maria Ana
+Pedro Lucas
+Arthur Rafael

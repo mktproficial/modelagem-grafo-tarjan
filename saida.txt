@@ -1,0 +1,9 @@
+CICLO DETECTADO:
+Fernanda -> Lucas -> Ana -> Fernanda
+
+CICLO DETECTADO:
+Carla -> Bruno -> Rafael -> Carla
+
+CICLO DETECTADO:
+Pedro -> Arthur -> Gustavo -> Maria -> Pedro
+
