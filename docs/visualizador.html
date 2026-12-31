@@ -1,0 +1,1515 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Visualizador de Fraudes em Grafos — Algoritmo de Tarjan</title>
+  <script src="https://cdn.jsdelivr.net/npm/cytoscape@3.30.4/dist/cytoscape.min.js"></script>
+  <style>
+    :root {
+      --bg-app: #0b1120;
+      --bg-panel: #111827;
+      --bg-card: #1e293b;
+      --bg-card-hover: #263348;
+      --border: #293548;
+      --border-strong: #3b4b64;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --danger: #f43f5e;
+      --danger-soft: rgba(244, 63, 94, 0.15);
+      --ok: #10b981;
+      --ok-soft: rgba(16, 185, 129, 0.14);
+      --radius: 10px;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      background: var(--bg-app);
+      color: var(--text-main);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Header */
+    header {
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      z-index: 10;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #f43f5e, #fb923c);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 16px;
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(244, 63, 94, 0.35);
+      flex-shrink: 0;
+    }
+
+    .brand h1 {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .brand p {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-card);
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 7px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+    }
+
+    .btn:hover {
+      background: var(--bg-card-hover);
+      border-color: #526787;
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn-primary {
+      background: #0284c7;
+      border-color: #0ea5e9;
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background: #0369a1;
+      border-color: #38bdf8;
+    }
+
+    .btn-toggle-active {
+      background: var(--danger-soft);
+      border-color: var(--danger);
+      color: #fda4af;
+    }
+
+    .btn-toggle-active:hover {
+      background: rgba(244, 63, 94, 0.25);
+    }
+
+    select.select-control {
+      background: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 13px;
+      cursor: pointer;
+      outline: none;
+    }
+
+    select.select-control:hover {
+      border-color: #526787;
+    }
+
+    input[type="file"] {
+      display: none;
+    }
+
+    /* Main Workspace */
+    .workspace {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      position: relative;
+    }
+
+    /* Graph Canvas Area */
+    .canvas-wrap {
+      flex: 1;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(56, 189, 248, 0.05), transparent 45%),
+        radial-gradient(circle at 80% 80%, rgba(244, 63, 94, 0.05), transparent 45%),
+        var(--bg-app);
+    }
+
+    #cy {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Floating KPI Strip */
+    .stats-bar {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .stat-pill {
+      background: rgba(17, 24, 39, 0.88);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 11px;
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      font-size: 12px;
+      box-shadow: var(--shadow);
+    }
+
+    .stat-pill strong {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .stat-pill span {
+      color: var(--text-muted);
+    }
+
+    .stat-pill.danger strong {
+      color: #fb7185;
+    }
+
+    /* Floating Canvas Controls */
+    .canvas-controls {
+      position: absolute;
+      bottom: 16px;
+      left: 16px;
+      display: flex;
+      gap: 6px;
+      z-index: 5;
+    }
+
+    .canvas-controls .btn {
+      background: rgba(17, 24, 39, 0.9);
+      backdrop-filter: blur(8px);
+      padding: 7px 11px;
+      font-size: 12px;
+    }
+
+    /* Status Toast / Banner */
+    .status-banner {
+      position: absolute;
+      bottom: 16px;
+      right: 16px;
+      max-width: 380px;
+      background: rgba(17, 24, 39, 0.94);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 9px 13px;
+      font-size: 12px;
+      color: var(--text-muted);
+      box-shadow: var(--shadow);
+      z-index: 5;
+      transition: opacity 0.2s ease;
+    }
+
+    .status-banner.error {
+      border-color: var(--danger);
+      color: #fecdd3;
+      background: rgba(69, 10, 26, 0.94);
+    }
+
+    /* Drag & Drop Overlay */
+    .drop-overlay {
+      position: absolute;
+      inset: 12px;
+      border: 2px dashed var(--accent);
+      border-radius: 14px;
+      background: rgba(11, 17, 32, 0.86);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 20;
+      pointer-events: none;
+    }
+
+    .drop-overlay.active {
+      display: flex;
+    }
+
+    .drop-overlay h2 {
+      font-size: 18px;
+      color: var(--accent);
+    }
+
+    .drop-overlay p {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    /* Sidebar */
+    aside.sidebar {
+      width: 340px;
+      max-width: 100%;
+      background: var(--bg-panel);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      padding: 16px;
+      gap: 16px;
+    }
+
+    .panel-section {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .section-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Dropzone mini inside sidebar */
+    .dropzone-box {
+      border: 1.5px dashed var(--border-strong);
+      border-radius: 8px;
+      padding: 10px 12px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-muted);
+      background: rgba(11, 17, 32, 0.45);
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .dropzone-box strong {
+      color: var(--text-main);
+    }
+
+    .file-status-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .file-chip {
+      flex: 1;
+      font-size: 11px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      background: rgba(11, 17, 32, 0.6);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      overflow: hidden;
+    }
+
+    .file-chip .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--text-dim);
+      flex-shrink: 0;
+    }
+
+    .file-chip.loaded .dot {
+      background: var(--ok);
+      box-shadow: 0 0 8px rgba(16, 185, 129, 0.65);
+    }
+
+    .file-chip.loaded {
+      color: var(--text-main);
+      border-color: rgba(16, 185, 129, 0.35);
+    }
+
+    .file-chip span {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Selected Node Details */
+    .empty-selection {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    .node-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .node-name {
+      font-size: 18px;
+      font-weight: 700;
+      word-break: break-word;
+    }
+
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .badge-suspect {
+      background: var(--danger-soft);
+      color: #fda4af;
+      border: 1px solid rgba(244, 63, 94, 0.45);
+    }
+
+    .badge-normal {
+      background: var(--ok-soft);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .metric-box {
+      background: rgba(11, 17, 32, 0.55);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+    }
+
+    .metric-box .label {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .metric-box .value {
+      font-size: 20px;
+      font-weight: 700;
+    }
+
+    .detail-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .detail-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .chip-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .account-chip {
+      font-size: 12px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(11, 17, 32, 0.7);
+      border: 1px solid var(--border-strong);
+      color: var(--text-main);
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .account-chip:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .scc-box {
+      border-radius: 8px;
+      padding: 9px 10px;
+      background: rgba(11, 17, 32, 0.6);
+      border: 1px solid var(--border);
+      border-left-width: 4px;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    /* SCC Legend List */
+    .legend-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: rgba(11, 17, 32, 0.5);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+      text-align: left;
+      width: 100%;
+      color: var(--text-main);
+    }
+
+    .legend-item:hover {
+      background: rgba(30, 41, 59, 0.9);
+      border-color: var(--border-strong);
+    }
+
+    .legend-swatch {
+      width: 11px;
+      height: 11px;
+      border-radius: 3px;
+      margin-top: 3px;
+      flex-shrink: 0;
+    }
+
+    .legend-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .legend-title {
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .legend-members {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+      word-break: break-word;
+    }
+
+    .legend-neutral {
+      cursor: default;
+      opacity: 0.9;
+    }
+
+    .legend-neutral:hover {
+      background: rgba(11, 17, 32, 0.5);
+      border-color: var(--border);
+    }
+
+    /* Responsive */
+    @media (max-width: 900px) {
+      body {
+        height: auto;
+        min-height: 100vh;
+        overflow: auto;
+      }
+
+      .workspace {
+        flex-direction: column;
+      }
+
+      .canvas-wrap {
+        height: 62vh;
+        min-height: 420px;
+      }
+
+      aside.sidebar {
+        width: 100%;
+        border-left: none;
+        border-top: 1px solid var(--border);
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">G</div>
+      <div>
+        <h1>Detecção de Fraudes em Transferências Bancárias</h1>
+        <p>Visualizador de Grafo Direcionado &amp; SCCs (Algoritmo de Tarjan)</p>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <button type="button" class="btn btn-primary" id="btnLoadExample" title="Carrega o exemplo embutido de entrada.txt e saida.txt">
+        Carregar exemplo
+      </button>
+
+      <label class="btn" for="inputEntrada" title="Selecionar arquivo entrada.txt">
+        Abrir entrada.txt
+      </label>
+      <input type="file" id="inputEntrada" accept=".txt,text/plain" />
+
+      <label class="btn" for="inputSaida" title="Selecionar arquivo saida.txt">
+        Abrir saida.txt
+      </label>
+      <input type="file" id="inputSaida" accept=".txt,text/plain" />
+
+      <button type="button" class="btn" id="btnToggleFilter" title="Alternar entre grafo completo e somente SCCs suspeitas">
+        Apenas suspeitos (SCCs)
+      </button>
+
+      <select class="select-control" id="selectLayout" title="Algoritmo de layout do grafo">
+        <option value="cose">Layout: Força (CoSE)</option>
+        <option value="circle">Layout: Circular</option>
+        <option value="concentric">Layout: Concêntrico</option>
+        <option value="breadthfirst">Layout: Hierárquico</option>
+      </select>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="canvas-wrap" id="dropTarget">
+      <div class="stats-bar" id="statsBar">
+        <div class="stat-pill"><strong id="statNodes">0</strong><span>contas</span></div>
+        <div class="stat-pill"><strong id="statEdges">0</strong><span>transferências</span></div>
+        <div class="stat-pill danger"><strong id="statSccs">0</strong><span>SCCs suspeitas</span></div>
+        <div class="stat-pill danger"><strong id="statSuspectNodes">0</strong><span>contas em ciclos</span></div>
+      </div>
+
+      <div id="cy"></div>
+
+      <div class="canvas-controls">
+        <button type="button" class="btn" id="btnFit">Centralizar</button>
+        <button type="button" class="btn" id="btnZoomIn">Zoom +</button>
+        <button type="button" class="btn" id="btnZoomOut">Zoom −</button>
+        <button type="button" class="btn" id="btnRelayout">Reorganizar</button>
+      </div>
+
+      <div class="status-banner" id="statusBanner">
+        Pronto. Arraste <strong>entrada.txt</strong> e <strong>saida.txt</strong> para esta área ou use os botões acima.
+      </div>
+
+      <div class="drop-overlay" id="dropOverlay">
+        <h2>Solte os arquivos aqui</h2>
+        <p>Aceita <strong>entrada.txt</strong> e/ou <strong>saida.txt</strong> (um ou ambos ao mesmo tempo)</p>
+      </div>
+    </section>
+
+    <aside class="sidebar">
+      <div class="panel-section">
+        <div class="section-title">
+          <span>Arquivos carregados</span>
+        </div>
+        <div class="file-status-row">
+          <div class="file-chip" id="chipEntrada">
+            <span class="dot"></span>
+            <span id="labelEntrada">entrada.txt</span>
+          </div>
+          <div class="file-chip" id="chipSaida">
+            <span class="dot"></span>
+            <span id="labelSaida">saida.txt</span>
+          </div>
+        </div>
+        <div class="dropzone-box">
+          Dica: você pode <strong>arrastar e soltar</strong> <code>entrada.txt</code> e <code>saida.txt</code> diretamente sobre o grafo.
+        </div>
+      </div>
+
+      <div class="panel-section" id="nodePanel">
+        <div class="section-title">
+          <span>Detalhes da Conta</span>
+        </div>
+        <div class="empty-selection" id="nodeDetails">
+          Clique em qualquer nó no grafo para inspecionar o nome da conta, grau de entrada, grau de saída e participação em SCC suspeita.
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <div class="section-title">
+          <span>Legenda — SCCs Detectadas</span>
+          <span id="legendCount">0</span>
+        </div>
+        <div class="legend-list" id="sccLegend"></div>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* Exemplo embutido identico a entrada.txt e saida.txt do repositorio */
+      const EXAMPLE_ENTRADA = `#CONTAS
+Maria
+Gustavo
+Arthur
+Pedro
+Ana
+Lucas
+Fernanda
+Rafael
+Bruno
+Carla
+
+#TRANSFERENCIAS
+Maria Gustavo
+Gustavo Pedro
+Pedro Maria
+Arthur Gustavo
+Gustavo Arthur
+Ana Lucas
+Lucas Fernanda
+Fernanda Ana
+Rafael Bruno
+Bruno Carla
+Carla Rafael
+Maria Ana
+Pedro Lucas
+Arthur Rafael
+`;
+
+      const EXAMPLE_SAIDA = `CICLO DETECTADO:
+Fernanda -> Lucas -> Ana -> Fernanda
+
+CICLO DETECTADO:
+Carla -> Bruno -> Rafael -> Carla
+
+CICLO DETECTADO:
+Pedro -> Arthur -> Gustavo -> Maria -> Pedro
+`;
+
+      /* Paleta de cores distintas de alto contraste para tema escuro */
+      const SCC_PALETTE = [
+        { fill: "#f43f5e", border: "#fda4af", edge: "#fb7185" }, // Rosa/Coral
+        { fill: "#f59e0b", border: "#fde68a", edge: "#fbbf24" }, // Ambar
+        { fill: "#06b6d4", border: "#a5f3fc", edge: "#22d3ee" }, // Ciano
+        { fill: "#a855f7", border: "#e9d5ff", edge: "#c084fc" }, // Violeta
+        { fill: "#10b981", border: "#a7f3d0", edge: "#34d399" }, // Esmeralda
+        { fill: "#ec4899", border: "#fbcfe8", edge: "#f472b6" }, // Magenta
+        { fill: "#3b82f6", border: "#bfdbfe", edge: "#60a5fa" }, // Azul
+        { fill: "#ef4444", border: "#fecaca", edge: "#f87171" }, // Vermelho
+        { fill: "#84cc16", border: "#d9f99d", edge: "#a3e635" }, // Lima
+        { fill: "#f97316", border: "#fed7aa", edge: "#fb923c" }  // Laranja
+      ];
+
+      const NEUTRAL_STYLE = {
+        fill: "#475569",
+        border: "#94a3b8",
+        edge: "#64748b"
+      };
+
+      const state = {
+        entradaText: "",
+        saidaText: "",
+        entradaName: "",
+        saidaName: "",
+        onlySuspects: false,
+        layoutName: "cose",
+        graphData: null,
+        selectedNodeId: null
+      };
+
+      let cy = null;
+
+      /* Elementos de UI */
+      const els = {
+        btnLoadExample: document.getElementById("btnLoadExample"),
+        inputEntrada: document.getElementById("inputEntrada"),
+        inputSaida: document.getElementById("inputSaida"),
+        btnToggleFilter: document.getElementById("btnToggleFilter"),
+        selectLayout: document.getElementById("selectLayout"),
+        btnFit: document.getElementById("btnFit"),
+        btnZoomIn: document.getElementById("btnZoomIn"),
+        btnZoomOut: document.getElementById("btnZoomOut"),
+        btnRelayout: document.getElementById("btnRelayout"),
+        dropTarget: document.getElementById("dropTarget"),
+        dropOverlay: document.getElementById("dropOverlay"),
+        statusBanner: document.getElementById("statusBanner"),
+        chipEntrada: document.getElementById("chipEntrada"),
+        chipSaida: document.getElementById("chipSaida"),
+        labelEntrada: document.getElementById("labelEntrada"),
+        labelSaida: document.getElementById("labelSaida"),
+        statNodes: document.getElementById("statNodes"),
+        statEdges: document.getElementById("statEdges"),
+        statSccs: document.getElementById("statSccs"),
+        statSuspectNodes: document.getElementById("statSuspectNodes"),
+        nodeDetails: document.getElementById("nodeDetails"),
+        sccLegend: document.getElementById("sccLegend"),
+        legendCount: document.getElementById("legendCount")
+      };
+
+      function setStatus(message, isError = false) {
+        els.statusBanner.textContent = message;
+        els.statusBanner.classList.toggle("error", isError);
+      }
+
+      function escapeHtml(text) {
+        const div = document.createElement("div");
+        div.textContent = text;
+        return div.innerHTML;
+      }
+
+      function getSccColors(sccIndex) {
+        return SCC_PALETTE[sccIndex % SCC_PALETTE.length];
+      }
+
+      /* Parser de entrada.txt seguindo a mesma semantica de main.c */
+      function parseEntrada(text) {
+        const accounts = [];
+        const accountSet = new Set();
+        const edges = [];
+
+        function ensureAccount(rawName) {
+          const name = rawName.slice(0, 63);
+          if (!accountSet.has(name)) {
+            accountSet.add(name);
+            accounts.push(name);
+          }
+          return name;
+        }
+
+        const lines = text.split(/\r?\n/);
+        let inTransfers = false;
+
+        for (const rawLine of lines) {
+          const line = rawLine.trim();
+          if (!line) continue;
+
+          if (!inTransfers) {
+            if (line === "#CONTAS") continue;
+            if (line === "#TRANSFERENCIAS") {
+              inTransfers = true;
+              continue;
+            }
+            ensureAccount(line);
+          } else {
+            const parts = line.split(/\s+/);
+            if (parts.length < 2) continue;
+            const origem = ensureAccount(parts[0]);
+            const destino = ensureAccount(parts[1]);
+            edges.push({ source: origem, target: destino });
+          }
+        }
+
+        return { accounts, edges };
+      }
+
+      /* Parser de saida.txt gerado pelo programa em C */
+      function parseSaida(text) {
+        const sccs = [];
+        if (!text || !text.trim()) return sccs;
+
+        const lines = text.split(/\r?\n/);
+        for (const rawLine of lines) {
+          const line = rawLine.trim();
+          if (!line || !line.includes("->")) continue;
+
+          const tokens = line
+            .split("->")
+            .map((t) => t.trim())
+            .filter(Boolean);
+
+          /* Remove a repeticao final do primeiro vertice (A -> B -> A) */
+          const unique = [];
+          const seen = new Set();
+          for (const t of tokens) {
+            const normalized = t.slice(0, 63);
+            if (!seen.has(normalized)) {
+              seen.add(normalized);
+              unique.push(normalized);
+            }
+          }
+
+          if (unique.length > 1) {
+            sccs.push(unique);
+          }
+        }
+
+        return sccs;
+      }
+
+      /* Monta o modelo unificado de nos, arestas, graus e SCCs */
+      function buildGraphModel(entradaText, saidaText) {
+        const { accounts, edges } = parseEntrada(entradaText);
+        const sccs = parseSaida(saidaText);
+
+        const accountSet = new Set(accounts);
+        const sccByAccount = new Map();
+
+        sccs.forEach((members, sccIndex) => {
+          for (const name of members) {
+            if (!accountSet.has(name)) {
+              accountSet.add(name);
+              accounts.push(name);
+            }
+            sccByAccount.set(name, sccIndex);
+          }
+        });
+
+        const idByName = new Map();
+        const inMap = new Map();
+        const outMap = new Map();
+
+        accounts.forEach((name, idx) => {
+          idByName.set(name, `n_${idx}`);
+          inMap.set(name, []);
+          outMap.set(name, []);
+        });
+
+        edges.forEach((e) => {
+          outMap.get(e.source).push(e.target);
+          inMap.get(e.target).push(e.source);
+        });
+
+        const nodes = accounts.map((name) => {
+          const sccIndex = sccByAccount.has(name) ? sccByAccount.get(name) : -1;
+          const colors = sccIndex >= 0 ? getSccColors(sccIndex) : NEUTRAL_STYLE;
+          return {
+            id: idByName.get(name),
+            label: name,
+            sccIndex,
+            inDegree: inMap.get(name).length,
+            outDegree: outMap.get(name).length,
+            incoming: inMap.get(name),
+            outgoing: outMap.get(name),
+            bgColor: colors.fill,
+            borderColor: colors.border
+          };
+        });
+
+        const edgeItems = edges.map((e, idx) => {
+          const srcScc = sccByAccount.has(e.source) ? sccByAccount.get(e.source) : -1;
+          const tgtScc = sccByAccount.has(e.target) ? sccByAccount.get(e.target) : -1;
+          const isIntraScc = srcScc >= 0 && srcScc === tgtScc;
+          const colors = isIntraScc ? getSccColors(srcScc) : NEUTRAL_STYLE;
+
+          return {
+            id: `e_${idx}`,
+            source: idByName.get(e.source),
+            target: idByName.get(e.target),
+            sourceName: e.source,
+            targetName: e.target,
+            sccIndex: isIntraScc ? srcScc : -1,
+            isIntraScc,
+            lineColor: colors.edge
+          };
+        });
+
+        return {
+          nodes,
+          edges: edgeItems,
+          sccs,
+          idByName
+        };
+      }
+
+      function getLayoutOptions(name) {
+        if (name === "cose") {
+          return {
+            name: "cose",
+            animate: true,
+            animationDuration: 450,
+            padding: 50,
+            nodeRepulsion: () => 9500,
+            idealEdgeLength: () => 115,
+            edgeElasticity: () => 100,
+            gravity: 0.35,
+            numIter: 600
+          };
+        }
+        if (name === "concentric") {
+          return {
+            name: "concentric",
+            animate: true,
+            animationDuration: 400,
+            padding: 50,
+            minNodeSpacing: 45,
+            concentric: (node) => node.data("inDegree") + node.data("outDegree"),
+            levelWidth: () => 2
+          };
+        }
+        if (name === "breadthfirst") {
+          return {
+            name: "breadthfirst",
+            directed: true,
+            animate: true,
+            animationDuration: 400,
+            padding: 50,
+            spacingFactor: 1.35
+          };
+        }
+        return {
+          name: "circle",
+          animate: true,
+          animationDuration: 400,
+          padding: 50
+        };
+      }
+
+      function syncToggleButton() {
+        if (state.onlySuspects) {
+          els.btnToggleFilter.textContent = "Mostrar grafo completo";
+          els.btnToggleFilter.classList.add("btn-toggle-active");
+          els.btnToggleFilter.setAttribute("aria-pressed", "true");
+        } else {
+          els.btnToggleFilter.textContent = "Apenas suspeitos (SCCs)";
+          els.btnToggleFilter.classList.remove("btn-toggle-active");
+          els.btnToggleFilter.setAttribute("aria-pressed", "false");
+        }
+      }
+
+      function applyFilter(runLayout = false) {
+        syncToggleButton();
+        if (!cy) return;
+
+        cy.batch(() => {
+          if (state.onlySuspects) {
+            cy.nodes().forEach((n) => {
+              const isSuspect = n.data("sccIndex") >= 0;
+              n.style("display", isSuspect ? "element" : "none");
+            });
+            cy.edges().forEach((e) => {
+              const keep = e.data("isIntraScc");
+              e.style("display", keep ? "element" : "none");
+            });
+          } else {
+            cy.elements().style("display", "element");
+          }
+        });
+
+        const visible = cy.elements(":visible");
+        if (visible.length > 0) {
+          if (runLayout) {
+            visible.layout(getLayoutOptions(state.layoutName)).run();
+          } else {
+            cy.animate({ fit: { eles: visible, padding: 55 } }, { duration: 280 });
+          }
+        }
+      }
+
+      function renderNodeDetails(nodeData) {
+        if (!nodeData || !state.graphData) {
+          els.nodeDetails.innerHTML =
+            "Clique em qualquer nó no grafo para inspecionar o nome da conta, grau de entrada, grau de saída e participação em SCC suspeita.";
+          return;
+        }
+
+        const isSuspect = nodeData.sccIndex >= 0;
+        const badgeHtml = isSuspect
+          ? `<span class="badge badge-suspect">Suspeita • SCC #${nodeData.sccIndex + 1}</span>`
+          : `<span class="badge badge-normal">Conta normal</span>`;
+
+        let sccSection = "";
+        if (isSuspect) {
+          const members = state.graphData.sccs[nodeData.sccIndex] || [];
+          const colors = getSccColors(nodeData.sccIndex);
+          const memberChips = members
+            .map(
+              (m) =>
+                `<button type="button" class="account-chip" data-focus-name="${escapeHtml(m)}">${escapeHtml(m)}</button>`
+            )
+            .join("");
+
+          sccSection = `
+            <div class="detail-group">
+              <div class="detail-label">Componente Fortemente Conectada (SCC #${nodeData.sccIndex + 1})</div>
+              <div class="scc-box" style="border-left-color: ${colors.fill}">
+                Esta conta participa de um ciclo suspeito com <strong>${members.length} contas</strong>.
+                <div class="chip-list" style="margin-top: 8px;">${memberChips}</div>
+              </div>
+            </div>
+          `;
+        } else {
+          sccSection = `
+            <div class="detail-group">
+              <div class="detail-label">Análise de Fraude (Tarjan)</div>
+              <div class="scc-box" style="border-left-color: #10b981">
+                Não pertence a nenhuma SCC suspeita reportada em <code>saida.txt</code>.
+              </div>
+            </div>
+          `;
+        }
+
+        const makeTransferChips = (list, emptyText) => {
+          if (!list.length) {
+            return `<span style="font-size:12px;color:var(--text-dim);">${emptyText}</span>`;
+          }
+          const counts = new Map();
+          list.forEach((name) => counts.set(name, (counts.get(name) || 0) + 1));
+          return Array.from(counts.entries())
+            .map(([name, cnt]) => {
+              const suffix = cnt > 1 ? ` ×${cnt}` : "";
+              return `<button type="button" class="account-chip" data-focus-name="${escapeHtml(name)}">${escapeHtml(name)}${suffix}</button>`;
+            })
+            .join("");
+        };
+
+        els.nodeDetails.innerHTML = `
+          <div style="display:flex;flex-direction:column;gap:12px;">
+            <div class="node-header">
+              <div class="node-name">${escapeHtml(nodeData.label)}</div>
+              ${badgeHtml}
+            </div>
+
+            <div class="metrics-grid">
+              <div class="metric-box">
+                <div class="label">Grau de Entrada</div>
+                <div class="value">${nodeData.inDegree}</div>
+              </div>
+              <div class="metric-box">
+                <div class="label">Grau de Saída</div>
+                <div class="value">${nodeData.outDegree}</div>
+              </div>
+            </div>
+
+            ${sccSection}
+
+            <div class="detail-group">
+              <div class="detail-label">Recebe transferências de (${nodeData.inDegree})</div>
+              <div class="chip-list">${makeTransferChips(nodeData.incoming, "Nenhuma transferência recebida")}</div>
+            </div>
+
+            <div class="detail-group">
+              <div class="detail-label">Envia transferências para (${nodeData.outDegree})</div>
+              <div class="chip-list">${makeTransferChips(nodeData.outgoing, "Nenhuma transferência enviada")}</div>
+            </div>
+          </div>
+        `;
+
+        /* Permite navegar clicando nos chips de contas conectadas */
+        els.nodeDetails.querySelectorAll("[data-focus-name]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const targetName = btn.getAttribute("data-focus-name");
+            focusAccountByName(targetName);
+          });
+        });
+      }
+
+      function focusAccountByName(name) {
+        if (!cy || !state.graphData) return;
+        const nodeId = state.graphData.idByName.get(name);
+        if (!nodeId) return;
+        const node = cy.getElementById(nodeId);
+        if (!node || node.empty()) return;
+
+        if (node.style("display") === "none") {
+          state.onlySuspects = false;
+          applyFilter(false);
+        }
+
+        cy.elements().unselect();
+        node.select();
+        state.selectedNodeId = nodeId;
+        renderNodeDetails(node.data());
+        cy.animate({ center: { eles: node }, zoom: Math.max(cy.zoom(), 1.2) }, { duration: 280 });
+      }
+
+      function focusScc(sccIndex) {
+        if (!cy) return;
+        const sccNodes = cy.nodes().filter((n) => n.data("sccIndex") === sccIndex);
+        if (sccNodes.empty()) return;
+
+        cy.elements().unselect();
+        sccNodes.select();
+        const first = sccNodes[0];
+        state.selectedNodeId = first.id();
+        renderNodeDetails(first.data());
+        cy.animate({ fit: { eles: sccNodes.closedNeighborhood().filter(":visible"), padding: 80 } }, { duration: 350 });
+      }
+
+      function renderLegend(model) {
+        els.legendCount.textContent = String(model.sccs.length);
+        const items = [];
+
+        model.sccs.forEach((members, idx) => {
+          const colors = getSccColors(idx);
+          items.push(`
+            <button type="button" class="legend-item" data-scc-index="${idx}" title="Clique para focar na SCC #${idx + 1}">
+              <span class="legend-swatch" style="background:${colors.fill}; box-shadow:0 0 8px ${colors.fill}66;"></span>
+              <span class="legend-info">
+                <span class="legend-title">
+                  <span>SCC #${idx + 1} (Suspeita)</span>
+                  <span style="color:var(--text-muted);font-weight:500;">${members.length} contas</span>
+                </span>
+                <span class="legend-members">${members.map(escapeHtml).join(" · ")}</span>
+              </span>
+            </button>
+          `);
+        });
+
+        const normalCount = model.nodes.filter((n) => n.sccIndex < 0).length;
+        items.push(`
+          <div class="legend-item legend-neutral">
+            <span class="legend-swatch" style="background:${NEUTRAL_STYLE.fill};"></span>
+            <span class="legend-info">
+              <span class="legend-title">
+                <span>Contas normais / arestas fora de SCC</span>
+                <span style="color:var(--text-muted);font-weight:500;">${normalCount}</span>
+              </span>
+              <span class="legend-members">Contas sem ciclo e transferências entre componentes distintas</span>
+            </span>
+          </div>
+        `);
+
+        if (model.sccs.length === 0) {
+          items.unshift(`
+            <div class="legend-item legend-neutral">
+              <span class="legend-swatch" style="background:#10b981;"></span>
+              <span class="legend-info">
+                <span class="legend-title"><span>Nenhum ciclo suspeito</span></span>
+                <span class="legend-members">${state.saidaName ? "saida.txt não reportou SCCs com mais de 1 conta." : "Carregue saida.txt para destacar as SCCs."}</span>
+              </span>
+            </div>
+          `);
+        }
+
+        els.sccLegend.innerHTML = items.join("");
+
+        els.sccLegend.querySelectorAll("[data-scc-index]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const idx = Number(btn.getAttribute("data-scc-index"));
+            focusScc(idx);
+          });
+        });
+      }
+
+      function updateStats(model) {
+        const suspectNodes = model.nodes.filter((n) => n.sccIndex >= 0).length;
+        els.statNodes.textContent = String(model.nodes.length);
+        els.statEdges.textContent = String(model.edges.length);
+        els.statSccs.textContent = String(model.sccs.length);
+        els.statSuspectNodes.textContent = String(suspectNodes);
+      }
+
+      function updateFileChips() {
+        els.chipEntrada.classList.toggle("loaded", Boolean(state.entradaName));
+        els.labelEntrada.textContent = state.entradaName || "entrada.txt (vazio)";
+
+        els.chipSaida.classList.toggle("loaded", Boolean(state.saidaName));
+        els.labelSaida.textContent = state.saidaName || "saida.txt (opcional)";
+      }
+
+      function renderGraph() {
+        if (typeof window.cytoscape !== "function") {
+          setStatus(
+            "Não foi possível carregar Cytoscape.js via CDN. Verifique sua conexão com a internet e recarregue a página.",
+            true
+          );
+          return;
+        }
+
+        const model = buildGraphModel(state.entradaText, state.saidaText);
+        state.graphData = model;
+        state.selectedNodeId = null;
+
+        updateStats(model);
+        updateFileChips();
+        renderLegend(model);
+        renderNodeDetails(null);
+
+        const elements = [
+          ...model.nodes.map((n) => ({ group: "nodes", data: n })),
+          ...model.edges.map((e) => ({ group: "edges", data: e }))
+        ];
+
+        if (cy) {
+          cy.destroy();
+          cy = null;
+        }
+
+        cy = window.cytoscape({
+          container: document.getElementById("cy"),
+          elements,
+          minZoom: 0.25,
+          maxZoom: 3.5,
+          wheelSensitivity: 0.25,
+          style: [
+            {
+              selector: "node",
+              style: {
+                "background-color": "data(bgColor)",
+                "border-color": "data(borderColor)",
+                "border-width": 2.5,
+                label: "data(label)",
+                color: "#f8fafc",
+                "font-size": 12,
+                "font-weight": 600,
+                "text-valign": "bottom",
+                "text-halign": "center",
+                "text-margin-y": 7,
+                "text-background-color": "#0b1120",
+                "text-background-opacity": 0.78,
+                "text-background-padding": "3px",
+                "text-background-shape": "roundrectangle",
+                width: 40,
+                height: 40,
+                "overlay-padding": 6,
+                "transition-property": "border-width, width, height, opacity",
+                "transition-duration": "0.15s"
+              }
+            },
+            {
+              selector: "node[sccIndex >= 0]",
+              style: {
+                width: 46,
+                height: 46,
+                "border-width": 3
+              }
+            },
+            {
+              selector: "node:selected",
+              style: {
+                "border-color": "#ffffff",
+                "border-width": 4.5,
+                "overlay-color": "#38bdf8",
+                "overlay-opacity": 0.2
+              }
+            },
+            {
+              selector: "edge",
+              style: {
+                width: 2,
+                "line-color": "data(lineColor)",
+                "target-arrow-color": "data(lineColor)",
+                "target-arrow-shape": "triangle",
+                "arrow-scale": 1.15,
+                "curve-style": "bezier",
+                "control-point-step-size": 36,
+                opacity: 0.65,
+                "line-style": "dashed",
+                "line-dash-pattern": [6, 4]
+              }
+            },
+            {
+              selector: "edge[?isIntraScc]",
+              style: {
+                width: 3,
+                opacity: 0.95,
+                "line-style": "solid",
+                "arrow-scale": 1.25
+              }
+            },
+            {
+              selector: "edge:selected",
+              style: {
+                width: 4,
+                opacity: 1
+              }
+            }
+          ],
+          layout: getLayoutOptions(state.layoutName)
+        });
+
+        cy.on("tap", "node", (evt) => {
+          const node = evt.target;
+          state.selectedNodeId = node.id();
+          renderNodeDetails(node.data());
+        });
+
+        cy.on("tap", (evt) => {
+          if (evt.target === cy) {
+            state.selectedNodeId = null;
+            renderNodeDetails(null);
+          }
+        });
+
+        syncToggleButton();
+        if (state.onlySuspects) {
+          applyFilter(true);
+        }
+
+        if (model.nodes.length === 0) {
+          setStatus("Grafo vazio. Carregue entrada.txt ou clique em \"Carregar exemplo\".");
+        } else {
+          setStatus(
+            `Grafo carregado: ${model.nodes.length} contas, ${model.edges.length} transferências e ${model.sccs.length} SCC(s) suspeita(s).`
+          );
+        }
+      }
+
+      /* Identifica automaticamente se um arquivo solto e entrada.txt ou saida.txt */
+      function classifyFile(fileName, content) {
+        const lower = fileName.toLowerCase();
+        if (content.includes("#CONTAS") || content.includes("#TRANSFERENCIAS")) {
+          return "entrada";
+        }
+        if (content.includes("CICLO DETECTADO:") || content.includes("->")) {
+          return "saida";
+        }
+        if (lower.includes("saida") || lower.includes("output")) {
+          return "saida";
+        }
+        return "entrada";
+      }
+
+      async function handleFiles(fileList, forcedType = null) {
+        const files = Array.from(fileList || []);
+        if (!files.length) return;
+
+        for (const file of files) {
+          const text = await file.text();
+          const kind = forcedType || classifyFile(file.name, text);
+
+          if (kind === "entrada") {
+            state.entradaText = text;
+            state.entradaName = file.name;
+          } else {
+            state.saidaText = text;
+            state.saidaName = file.name;
+          }
+        }
+
+        renderGraph();
+      }
+
+      function loadEmbeddedExample() {
+        state.entradaText = EXAMPLE_ENTRADA;
+        state.saidaText = EXAMPLE_SAIDA;
+        state.entradaName = "entrada.txt (exemplo)";
+        state.saidaName = "saida.txt (exemplo)";
+        state.onlySuspects = false;
+        renderGraph();
+      }
+
+      /* Eventos de controles */
+      els.btnLoadExample.addEventListener("click", loadEmbeddedExample);
+
+      els.inputEntrada.addEventListener("change", (e) => {
+        handleFiles(e.target.files, "entrada");
+        e.target.value = "";
+      });
+
+      els.inputSaida.addEventListener("change", (e) => {
+        handleFiles(e.target.files, "saida");
+        e.target.value = "";
+      });
+
+      els.btnToggleFilter.addEventListener("click", () => {
+        state.onlySuspects = !state.onlySuspects;
+        applyFilter(true);
+      });
+
+      els.selectLayout.addEventListener("change", (e) => {
+        state.layoutName = e.target.value;
+        if (cy) {
+          cy.elements(":visible").layout(getLayoutOptions(state.layoutName)).run();
+        }
+      });
+
+      els.btnFit.addEventListener("click", () => {
+        if (!cy) return;
+        const visible = cy.elements(":visible");
+        if (visible.length > 0) {
+          cy.animate({ fit: { eles: visible, padding: 55 } }, { duration: 280 });
+        }
+      });
+
+      els.btnZoomIn.addEventListener("click", () => {
+        if (!cy) return;
+        cy.zoom({ level: cy.zoom() * 1.25, renderedPosition: { x: cy.width() / 2, y: cy.height() / 2 } });
+      });
+
+      els.btnZoomOut.addEventListener("click", () => {
+        if (!cy) return;
+        cy.zoom({ level: cy.zoom() * 0.8, renderedPosition: { x: cy.width() / 2, y: cy.height() / 2 } });
+      });
+
+      els.btnRelayout.addEventListener("click", () => {
+        if (!cy) return;
+        cy.elements(":visible").layout(getLayoutOptions(state.layoutName)).run();
+      });
+
+      /* Drag & Drop na janela inteira */
+      let dragCounter = 0;
+
+      window.addEventListener("dragenter", (e) => {
+        e.preventDefault();
+        dragCounter++;
+        els.dropOverlay.classList.add("active");
+      });
+
+      window.addEventListener("dragover", (e) => {
+        e.preventDefault();
+      });
+
+      window.addEventListener("dragleave", (e) => {
+        e.preventDefault();
+        dragCounter = Math.max(0, dragCounter - 1);
+        if (dragCounter === 0) {
+          els.dropOverlay.classList.remove("active");
+        }
+      });
+
+      window.addEventListener("drop", (e) => {
+        e.preventDefault();
+        dragCounter = 0;
+        els.dropOverlay.classList.remove("active");
+        if (e.dataTransfer && e.dataTransfer.files.length) {
+          handleFiles(e.dataTransfer.files, null);
+        }
+      });
+
+      /* Inicializa ja exibindo o exemplo embutido */
+      loadEmbeddedExample();
+    })();
+  </script>
+</body>
+</html>

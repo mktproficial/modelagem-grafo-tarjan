@@ -38,7 +38,8 @@ Executa busca em profundidade (DFS) com pilha auxiliar para encontrar todos os S
 ```text
 .
 ├── docs/
-│   └── Relatório de algoritmos.pdf   # Relatório original do trabalho
+│   ├── Relatório de algoritmos.pdf   # Relatório original do trabalho
+│   └── visualizador.html             # Visualizador web interativo do grafo e SCCs
 ├── grafo.h / grafo.c                 # TAD genérico de grafo direcionado
 ├── tarjan.h / tarjan.c               # Implementação do Algoritmo de Tarjan (SCC)
 ├── main.c                            # Leitura de entrada, modelagem bancária e geração da saída
@@ -147,6 +148,18 @@ Pedro -> Arthur -> Gustavo -> Maria -> Pedro
 ```
 
 > **Observação:** cada bloco lista os vértices pertencentes a uma mesma Componente Fortemente Conectada (SCC) com mais de uma conta na ordem em que são desempilhados pelo algoritmo de Tarjan. Quando uma SCC engloba múltiplos ciclos interligados (como `{Maria, Gustavo, Pedro, Arthur}`), a listagem representa o conjunto de contas envolvidas na componente suspeita, não necessariamente um ciclo simples único na ordem exata das setas.
+
+---
+
+## Visualização Interativa
+
+O repositório inclui um visualizador web em arquivo único ([docs/visualizador.html](docs/visualizador.html)), feito com HTML/CSS/JS puro e **Cytoscape.js** via CDN (sem necessidade de servidor local ou etapa de build):
+
+1. Abra `docs/visualizador.html` diretamente no navegador (duplo clique ou via `file://`).
+2. O visualizador já carrega automaticamente o exemplo embutido (`entrada.txt` e `saida.txt`) e permite:
+   - Importar outros arquivos `entrada.txt` e `saida.txt` pelos botões do topo ou por *drag-and-drop* sobre o grafo.
+   - Visualizar cada SCC suspeita destacada em cor própria e alternar entre **grafo completo** e **apenas suspeitos (SCCs)**.
+   - Clicar em qualquer conta para inspecionar nome, grau de entrada, grau de saída e participação em ciclos suspeitos.
 
 ---
 
